@@ -61,7 +61,8 @@ public class AuthController : ControllerBase
         var roles = await _userManager.GetRolesAsync(user);
 
        var token = _jwtTokenService.GenerateToken(user, roles);
-
+      
+       await _userManager.AddToRoleAsync(user, "User");
         return Ok(new
         {
             message = "Login successful.",
