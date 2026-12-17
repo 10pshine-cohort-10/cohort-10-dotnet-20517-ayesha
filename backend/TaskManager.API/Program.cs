@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TaskManager.API.Data;
 using TaskManager.API.Models;
+using TaskManager.API.Services;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -51,6 +52,8 @@ builder.Services
             ValidateLifetime = true
         };
     });
+
+builder.Services.AddScoped<JwtTokenService>();
 
 builder.Services.AddAuthorization();
 
