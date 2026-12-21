@@ -38,34 +38,46 @@ public class AuthController : ControllerBase
             return BadRequest(result.Errors);
         }
 
+        var roleResult = await _userManager.AddToRoleAsync(user, "User");
+
+        if (!roleResult.Succeeded)
+        {
+            await _userManager.DeleteAsync(user);
+            return BadRequest(roleResult.Errors);
+        }
+
         return Ok("User registered successfully.");
     }
 
     [HttpPost("login")]
-public async Task<IActionResult> Login(LoginDto dto)
-{
-    var user = await _userManager.FindByEmailAsync(dto.Email);
-
-    if (user == null || user.IsDeleted)
+    public async Task<IActionResult> Login(LoginDto dto)
     {
-        return Unauthorized("Invalid email or password.");
+        var user = await _userManager.FindByEmailAsync(dto.Email);
+
+        if (user == null || user.IsDeleted)
+        {
+            return Unauthorized("Invalid email or password.");
+        }
+
+        var passwordValid = await _userManager.CheckPasswordAsync(
+            user,
+            dto.Password
+        );
+
+        if (!passwordValid)
+        {
+            return Unauthorized("Invalid email or password.");
+        }
+
+        var roles = await _userManager.GetRolesAsync(user);
+
+        var token = _jwtTokenService.GenerateToken(user, roles);
+
+        return Ok(new
+        {
+            message = "Login successful.",
+            token = token,
+            fullName = user.FullName
+        });
     }
-
-    var passwordValid = await _userManager.CheckPasswordAsync(user, dto.Password);
-
-    if (!passwordValid)
-    {
-        return Unauthorized("Invalid email or password.");
-    }
-
-    var roles = await _userManager.GetRolesAsync(user);
-
-    var token = _jwtTokenService.GenerateToken(user, roles);
-
-    return Ok(new
-    {
-        message = "Login successful.",
-        token = token,
-        fullName = user.FullName
-    });
 }
