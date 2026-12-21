@@ -28,15 +28,16 @@ public static class DbSeeder
 
         var existing = await userManager.FindByEmailAsync(adminEmail);
 
-        if (existing != null)
-        {
-            if (!await userManager.IsInRoleAsync(existing, "Admin"))
-            {
-                throw new InvalidOperationException(
-                    "Admin seed email exists without the Admin role.");
-            }
-            return;
-        }
+       if (existing != null)
+{
+    if (!await userManager.IsInRoleAsync(existing, "Admin"))
+    {
+        services.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("DbSeeder")
+            .LogWarning("Admin seed email exists without the Admin role.");
+    }
+    return;
+}
 
         var admin = new ApplicationUser
         {

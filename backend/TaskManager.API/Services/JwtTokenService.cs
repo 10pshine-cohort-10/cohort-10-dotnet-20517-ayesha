@@ -5,14 +5,16 @@ using Microsoft.IdentityModel.Tokens;
 using TaskManager.API.Models;
 
 namespace TaskManager.API.Services;
+
 public record JwtSettings(string Key, string Issuer, string Audience);
+
 public class JwtTokenService
 {
-    private readonly IConfiguration _config;
+    private readonly JwtSettings _jwt;
 
-    public JwtTokenService(IConfiguration config)
+    public JwtTokenService(JwtSettings jwt)
     {
-        _config = config;
+        _jwt = jwt;
     }
 
     public string GenerateToken(ApplicationUser user, IList<string> roles)
@@ -30,21 +32,17 @@ public class JwtTokenService
         }
 
         var key = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes(_config["Jwt:Key"]!)
-        );
+            Encoding.UTF8.GetBytes(_jwt.Key));
 
         var creds = new SigningCredentials(
-            key,
-            SecurityAlgorithms.HmacSha256
-        );
+            key, SecurityAlgorithms.HmacSha256);
 
         var token = new JwtSecurityToken(
-            issuer: _config["Jwt:Issuer"],
-            audience: _config["Jwt:Audience"],
+            issuer: _jwt.Issuer,
+            audience: _jwt.Audience,
             claims: claims,
             expires: DateTime.UtcNow.AddMinutes(60),
-            signingCredentials: creds
-        );
+            signingCredentials: creds);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }

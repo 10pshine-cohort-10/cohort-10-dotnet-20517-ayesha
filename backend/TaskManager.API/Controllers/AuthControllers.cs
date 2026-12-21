@@ -75,7 +75,11 @@ public class AuthController : ControllerBase
             return Unauthorized("Invalid email or password.");
         }
 
-        await _userManager.ResetAccessFailedCountAsync(user);
+        var reset = await _userManager.ResetAccessFailedCountAsync(user);
+        if (!reset.Succeeded)
+{
+    return Unauthorized("Invalid email or password.");
+}
 
         var roles = await _userManager.GetRolesAsync(user);
 
