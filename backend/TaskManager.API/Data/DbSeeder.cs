@@ -1,3 +1,4 @@
+using System.Transactions;
 using Microsoft.AspNetCore.Identity;
 using TaskManager.API.Models;
 
@@ -11,7 +12,6 @@ public static class DbSeeder
         var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
         var config = services.GetRequiredService<IConfiguration>();
 
-        // 1. Roles banao (agar pehle se na hon)
         foreach (var role in new[] { "Admin", "User" })
         {
             if (!await roleManager.RoleExistsAsync(role))
@@ -20,27 +20,42 @@ public static class DbSeeder
             }
         }
 
-        // 2. Default admin banao (agar pehle se na ho)
         var adminEmail = config["AdminSeed:Email"];
         var adminPassword = config["AdminSeed:Password"];
 
         if (string.IsNullOrWhiteSpace(adminEmail) || string.IsNullOrWhiteSpace(adminPassword))
             return;
 
-        if (await userManager.FindByEmailAsync(adminEmail) == null)
-        {
-            var admin = new ApplicationUser
-            {
-                UserName = adminEmail,
-                Email = adminEmail,
-                FullName = "Admin"
-            };
+        var existing = await userManager.FindByEmailAsync(adminEmail);
 
-            var result = await userManager.CreateAsync(admin, adminPassword);
-            if (result.Succeeded)
+        if (existing != null)
+        {
+            if (!await userManager.IsInRoleAsync(existing, "Admin"))
             {
-                await userManager.AddToRoleAsync(admin, "Admin");
+                throw new InvalidOperationException(
+                    "Admin seed email exists without the Admin role.");
             }
+            return;
         }
+
+        var admin = new ApplicationUser
+        {
+            UserName = adminEmail,
+            Email = adminEmail,
+            FullName = "Admin"
+        };
+
+        using var transaction = new TransactionScope(
+            TransactionScopeAsyncFlowOption.Enabled);
+
+        var created = await userManager.CreateAsync(admin, adminPassword);
+        if (!created.Succeeded)
+            throw new InvalidOperationException("Admin account creation failed.");
+
+        var roled = await userManager.AddToRoleAsync(admin, "Admin");
+        if (!roled.Succeeded)
+            throw new InvalidOperationException("Admin role assignment failed.");
+
+        transaction.Complete();
     }
 }

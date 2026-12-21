@@ -5,7 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 using TaskManager.API.Models;
 
 namespace TaskManager.API.Services;
-
+public record JwtSettings(string Key, string Issuer, string Audience);
 public class JwtTokenService
 {
     private readonly IConfiguration _config;

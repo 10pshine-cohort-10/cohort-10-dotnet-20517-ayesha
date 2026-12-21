@@ -1,3 +1,4 @@
+using System.Transactions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Identity;
 using TaskManager.API.Models;
@@ -31,6 +32,9 @@ public class AuthController : ControllerBase
             FullName = dto.FullName
         };
 
+        using var transaction = new TransactionScope(
+            TransactionScopeAsyncFlowOption.Enabled);
+
         var result = await _userManager.CreateAsync(user, dto.Password);
 
         if (!result.Succeeded)
@@ -42,9 +46,10 @@ public class AuthController : ControllerBase
 
         if (!roleResult.Succeeded)
         {
-            await _userManager.DeleteAsync(user);
             return BadRequest(roleResult.Errors);
         }
+
+        transaction.Complete();
 
         return Ok("User registered successfully.");
     }
@@ -54,20 +59,23 @@ public class AuthController : ControllerBase
     {
         var user = await _userManager.FindByEmailAsync(dto.Email);
 
-        if (user == null || user.IsDeleted)
+        if (user == null || user.IsDeleted ||
+            await _userManager.IsLockedOutAsync(user))
         {
             return Unauthorized("Invalid email or password.");
         }
 
         var passwordValid = await _userManager.CheckPasswordAsync(
             user,
-            dto.Password
-        );
+            dto.Password);
 
         if (!passwordValid)
         {
+            await _userManager.AccessFailedAsync(user);
             return Unauthorized("Invalid email or password.");
         }
+
+        await _userManager.ResetAccessFailedCountAsync(user);
 
         var roles = await _userManager.GetRolesAsync(user);
 
