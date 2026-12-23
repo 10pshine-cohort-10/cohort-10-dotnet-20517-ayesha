@@ -9,7 +9,8 @@ public class CreateTaskDto
     [MaxLength(500)]
     public string? Description { get; set; }
 
-    public TaskPriority Priority { get; set; }
+   [EnumDataType(typeof(TaskPriority))]
+public TaskPriority Priority { get; set; } = TaskPriority.Medium;
     [Required]
     public DateTime? DueDate { get; set; }
     public int? CategoryId { get; set; }

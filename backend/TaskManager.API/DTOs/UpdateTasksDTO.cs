@@ -11,7 +11,10 @@ public class UpdateTaskDto
     [MaxLength(500)]
     public string? Description { get; set; }
 
-    public TaskItemStatus Status { get; set; }
+    [EnumDataType(typeof(TaskItemStatus))]
+     public TaskItemStatus Status { get; set; }
+
+    [EnumDataType(typeof(TaskPriority))]
     public TaskPriority Priority { get; set; }
     [Required]
     public DateTime? DueDate { get; set; }

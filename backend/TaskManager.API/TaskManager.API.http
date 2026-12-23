@@ -5,32 +5,29 @@
 POST {{url}}/api/auth/register
 Content-Type: application/json
 
-{ "fullName": "test user", "email": "xyz@example.com", "password": "pwd" } 
+{ "fullName": "test user", "email": "xyz@example.com", "password": "Test@123" } 
 
-### Login
 POST {{url}}/api/auth/login
 Content-Type: application/json
 
-{ "email": "xyz@example.com", "password": "pwd" }
+{ "email": "xyz@example.com", "password": "Test@12345" }
 
-### 1. Create
 POST {{url}}/api/tasks
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "title": "Test task", "priority": 1, "dueDate": "2026-12-31" }
 
-### 2. Get all
+
 GET {{url}}/api/tasks
 Authorization: Bearer {{token}}
 
-### 3. Update
 PUT {{url}}/api/tasks/1
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "title": "Updated task", "status": 2, "priority": 2, "dueDate": "2026-12-31" }
 
-### 4. Delete
+
 DELETE {{url}}/api/tasks/1
 Authorization: Bearer {{token}}
