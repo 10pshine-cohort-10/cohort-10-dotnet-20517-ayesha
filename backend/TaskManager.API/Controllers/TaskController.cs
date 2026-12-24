@@ -42,20 +42,19 @@ public class TasksController : ControllerBase
         CreatedById = t.CreatedByUserId
     };
 
-    // CREATE TASK
+    
     [HttpPost]
     public async Task<IActionResult> Create(CreateTaskDto dto)
     {
         var assignedToId = dto.AssignedToId ?? CurrentUserId;
 
-        // Validate assigned user
+        
         var userExists = await _context.Users.AnyAsync(u =>
             u.Id == assignedToId && !u.IsDeleted);
 
         if (!userExists)
             return BadRequest("Assigned user does not exist or is inactive.");
 
-        // Validate category if provided
         if (dto.CategoryId.HasValue)
         {
             var categoryExists = await _context.Categories
@@ -83,7 +82,7 @@ public class TasksController : ControllerBase
         return StatusCode(201, ToResponse(task));
     }
 
-    // GET ALL TASKS
+    
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
@@ -92,7 +91,6 @@ public class TasksController : ControllerBase
         return Ok(tasks.Select(ToResponse));
     }
 
-    // GET TASK BY ID
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(int id)
     {
@@ -105,7 +103,7 @@ public class TasksController : ControllerBase
         return Ok(ToResponse(task));
     }
 
-    // UPDATE TASK
+    
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, UpdateTaskDto dto)
     {
@@ -114,8 +112,16 @@ public class TasksController : ControllerBase
 
         if (task == null)
             return NotFound();
+        var isReassigning = dto.AssignedToId != null &&
+                    dto.AssignedToId != task.AssignedToUserId;
 
-        // Validate assigned user if provided
+if (isReassigning &&
+    !User.IsInRole("Admin") &&
+    task.CreatedByUserId != CurrentUserId)
+{
+    return Forbid();
+}
+        
         if (dto.AssignedToId != null)
         {
             var userExists = await _context.Users.AnyAsync(u =>
@@ -125,7 +131,7 @@ public class TasksController : ControllerBase
                 return BadRequest("Assigned user does not exist or is inactive.");
         }
 
-        // Validate category if provided
+        
         if (dto.CategoryId.HasValue)
         {
             var categoryExists = await _context.Categories
@@ -146,13 +152,21 @@ public class TasksController : ControllerBase
             task.AssignedToUserId = dto.AssignedToId;
 
         task.UpdatedAt = DateTime.UtcNow;
+  
+        try
+{
+    await _context.SaveChangesAsync();
+}
+catch (DbUpdateConcurrencyException)
+{
+    return Conflict(new { message = "Task was changed by someone else. Reload and try again." });
+}
 
-        await _context.SaveChangesAsync();
-
-        return Ok(ToResponse(task));
+return Ok(ToResponse(task));
+ 
     }
 
-    // DELETE TASK (SOFT DELETE)
+    
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -171,8 +185,15 @@ public class TasksController : ControllerBase
         task.IsDeleted = true;
         task.UpdatedAt = DateTime.UtcNow;
 
-        await _context.SaveChangesAsync();
+         try
+{
+    await _context.SaveChangesAsync();
+}
+catch (DbUpdateConcurrencyException)
+{
+    return Conflict(new { message = "Task was changed by someone else. Reload and try again." });
+}
 
-        return NoContent();
+return NoContent();
     }
 }
