@@ -13,4 +13,5 @@ public class TaskResponseDto
     public int? CategoryId { get; set; }
     public string? AssignedToId { get; set; }
     public string CreatedById { get; set; } = string.Empty;
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 }

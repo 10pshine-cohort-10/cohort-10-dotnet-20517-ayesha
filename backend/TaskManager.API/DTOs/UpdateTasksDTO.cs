@@ -16,8 +16,9 @@ public class UpdateTaskDto
 
     [EnumDataType(typeof(TaskPriority))]
     public TaskPriority Priority { get; set; }
-    [Required]
     public DateTime? DueDate { get; set; }
     public int? CategoryId { get; set; }
     public string? AssignedToId { get; set; }
+    [Required]
+    public byte[]? RowVersion { get; set; }
 }
