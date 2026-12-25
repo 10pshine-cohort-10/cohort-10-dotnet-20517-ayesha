@@ -95,10 +95,12 @@ public class CategoriesController : ControllerBase
         return Ok(new CategoryResponseDto { Id = category.Id, Name = category.Name });
     }
 
-    [HttpDelete("{id}")]
+        [HttpDelete("{id}")]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Delete(int id)
     {
+        await using var transaction = _context.Database.IsRelational() ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable) : null;
+
         var category = await _context.Categories
             .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
@@ -113,6 +115,7 @@ public class CategoriesController : ControllerBase
         try
         {
             await _context.SaveChangesAsync();
+            if (transaction != null) await transaction.CommitAsync();
         }
         catch (DbUpdateConcurrencyException)
         {
