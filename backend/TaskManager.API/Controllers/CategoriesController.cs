@@ -59,41 +59,61 @@ public class CategoriesController : ControllerBase
         return StatusCode(201, new CategoryResponseDto { Id = category.Id, Name = category.Name });
     }
         [HttpPut("{id}")]
-    [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> Update(int id, UpdateCategoryDto dto)
+[Authorize(Roles = "Admin")]
+public async Task<IActionResult> Update(int id, UpdateCategoryDto dto)
+{
+    await using var transaction = _context.Database.IsRelational()
+        ? await _context.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable)
+        : null;
+
+    var category = await _context.Categories
+        .FromSqlInterpolated(
+            $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
+        .FirstOrDefaultAsync();
+
+    if (category == null)
+        return NotFound();
+
+    var name = dto.Name.Trim();
+
+    if (name.Length < 2)
+        return BadRequest("Name must be at least 2 characters.");
+
+    if (await _context.Categories.AnyAsync(c =>
+        c.Id != id && c.Name == name))
     {
-        var category = await _context.Categories
-            .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
-
-        if (category == null)
-            return NotFound();
-
-        var name = dto.Name.Trim();
-
-        if (name.Length < 2)
-            return BadRequest("Name must be at least 2 characters.");
-
-        if (await _context.Categories.AnyAsync(c => c.Id != id && !c.IsDeleted && c.Name == name))
-            return Conflict(new { message = "Category already exists." });
-
-        category.Name = name;
-
-        try
-        {
-            await _context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Conflict(new { message = "Category was changed by someone else. Reload and try again." });
-        }
-        catch (DbUpdateException ex)
-            when (ex.InnerException is SqlException { Number: 2601 or 2627 })
-        {
-            return Conflict(new { message = "Category already exists." });
-        }
-
-        return Ok(new CategoryResponseDto { Id = category.Id, Name = category.Name });
+        return Conflict(new { message = "Category already exists." });
     }
+
+    category.Name = name;
+
+    try
+    {
+        await _context.SaveChangesAsync();
+
+        if (transaction != null)
+            await transaction.CommitAsync();
+    }
+    catch (DbUpdateConcurrencyException)
+    {
+        return Conflict(new
+        {
+            message = "Category was changed by someone else. Reload and try again."
+        });
+    }
+    catch (DbUpdateException ex)
+        when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+    {
+        return Conflict(new { message = "Category already exists." });
+    }
+
+    return Ok(new CategoryResponseDto
+    {
+        Id = category.Id,
+        Name = category.Name
+    });
+}
 
         [HttpDelete("{id}")]
     [Authorize(Roles = "Admin")]
@@ -102,7 +122,9 @@ public class CategoriesController : ControllerBase
         await using var transaction = _context.Database.IsRelational() ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable) : null;
 
         var category = await _context.Categories
-            .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
+         .FromSqlInterpolated(
+          $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
+         .FirstOrDefaultAsync();
 
         if (category == null)
             return NotFound();
