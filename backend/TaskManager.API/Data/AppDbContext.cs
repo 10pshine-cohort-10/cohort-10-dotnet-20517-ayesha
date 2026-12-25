@@ -12,9 +12,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder b)
     {
-        base.OnModelCreating(b); // required for the Identity tables
+         base.OnModelCreating(b);
 
-        b.Entity<Category>().HasQueryFilter(c => !c.IsDeleted);
+         b.Entity<Category>(e =>
+{
+    e.HasQueryFilter(c => !c.IsDeleted);
+    e.Property(c => c.Name).HasMaxLength(100);
+    e.Property(c => c.RowVersion).IsRowVersion();
+    e.HasIndex(c => c.Name).IsUnique().HasFilter("[IsDeleted] = 0");
+});
 
         b.Entity<TaskItem>(e =>
         {
