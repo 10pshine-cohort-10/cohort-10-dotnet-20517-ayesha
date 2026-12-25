@@ -67,10 +67,12 @@ public async Task<IActionResult> Update(int id, UpdateCategoryDto dto)
             System.Data.IsolationLevel.Serializable)
         : null;
 
-    var category = await _context.Categories
-        .FromSqlInterpolated(
-            $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
-        .FirstOrDefaultAsync();
+    var query = _context.Database.IsRelational()
+    ? _context.Categories.FromSqlInterpolated(
+        $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
+    : _context.Categories;
+
+var category = await query.FirstOrDefaultAsync(c => c.Id == id);
 
     if (category == null)
         return NotFound();
@@ -121,10 +123,12 @@ public async Task<IActionResult> Update(int id, UpdateCategoryDto dto)
     {
         await using var transaction = _context.Database.IsRelational() ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable) : null;
 
-        var category = await _context.Categories
-         .FromSqlInterpolated(
-          $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
-         .FirstOrDefaultAsync();
+        var query = _context.Database.IsRelational()
+     ? _context.Categories.FromSqlInterpolated(
+        $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
+     : _context.Categories;
+
+     var category = await query.FirstOrDefaultAsync(c => c.Id == id); 
 
         if (category == null)
             return NotFound();
