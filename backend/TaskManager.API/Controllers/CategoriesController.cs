@@ -25,7 +25,7 @@ public class CategoriesController : ControllerBase
     {
         var categories = await _context.Categories
             .Where(c => !c.IsDeleted)
-            .Select(c => new CategoryResponseDto { Id = c.Id, Name = c.Name })
+            .Select(c => new CategoryResponseDto { Id = c.Id, Name = c.Name, RowVersion = c.RowVersion })
             .ToListAsync();
 
         return Ok(categories);
@@ -56,7 +56,7 @@ public class CategoriesController : ControllerBase
             return Conflict(new { message = "Category already exists." });
         }
 
-        return StatusCode(201, new CategoryResponseDto { Id = category.Id, Name = category.Name });
+        return StatusCode(201, new CategoryResponseDto { Id = category.Id, Name = category.Name, RowVersion = category.RowVersion });
     }
         [HttpPut("{id}")]
     [Authorize(Roles = "Admin")]
@@ -76,7 +76,8 @@ public class CategoriesController : ControllerBase
         if (await _context.Categories.AnyAsync(c => c.Id != id && !c.IsDeleted && c.Name == name))
             return Conflict(new { message = "Category already exists." });
 
-        category.Name = name;
+        _context.Entry(category).Property(c => c.RowVersion).OriginalValue = dto.RowVersion;
+         category.Name = name;
 
         try
         {
@@ -92,7 +93,7 @@ public class CategoriesController : ControllerBase
             return Conflict(new { message = "Category already exists." });
         }
 
-        return Ok(new CategoryResponseDto { Id = category.Id, Name = category.Name });
+        return Ok(new CategoryResponseDto { Id = category.Id, Name = category.Name, RowVersion = category.RowVersion });
     }
 
         [HttpDelete("{id}")]

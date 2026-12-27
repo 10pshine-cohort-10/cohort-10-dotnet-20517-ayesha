@@ -67,7 +67,7 @@ public class TaskControllerTests
         var result = await CreateController(context, "owner").Delete(task.Id);
 
         Assert.IsType<NoContentResult>(result);
-        Assert.True(context.Tasks.IgnoreQueryFilters().Single().IsDeleted);
+        Assert.True(context.Tasks.IgnoreQueryFilters().AsNoTracking().Single().IsDeleted);
     }
 
     [Fact]
