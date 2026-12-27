@@ -26,18 +26,18 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("register")]
-    public async Task<IActionResult> Register(RegisterDto dto)
+public async Task<IActionResult> Register(RegisterDto dto)
+{
+    var user = new ApplicationUser
     {
-        var user = new ApplicationUser
-        {
-            UserName = dto.Email,
-            Email = dto.Email,
-            FullName = dto.FullName
-        };
+        UserName = dto.Email,
+        Email = dto.Email,
+        FullName = dto.FullName
+    };
 
-        using var transaction = new TransactionScope(
-            TransactionScopeAsyncFlowOption.Enabled);
-
+    using (var transaction = new TransactionScope(
+        TransactionScopeAsyncFlowOption.Enabled))
+    {
         var result = await _userManager.CreateAsync(user, dto.Password);
 
         if (!result.Succeeded)
@@ -53,11 +53,12 @@ public class AuthController : ControllerBase
         }
 
         transaction.Complete();
-
-        _logger.LogInformation("User {UserId} registered", user.Id);
-
-        return Ok("User registered successfully.");
     }
+
+    _logger.LogInformation("User {UserId} registered", user.Id);
+
+    return Ok("User registered successfully.");
+}
 
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginDto dto)

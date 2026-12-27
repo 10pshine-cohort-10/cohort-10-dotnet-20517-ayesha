@@ -117,7 +117,7 @@ builder.Services
 builder.Services.AddScoped<JwtTokenService>();
 
 builder.Services.AddAuthorization();
-
+builder.Services.AddSingleton(TimeProvider.System);
 var app = builder.Build();
 app.UseSerilogRequestLogging();
 app.Use(async (context, next) =>
