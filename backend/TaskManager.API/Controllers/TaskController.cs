@@ -110,7 +110,12 @@ public class TasksController : ControllerBase
 
         return Ok(tasks.Select(ToResponse));
     }
-
+     [HttpGet("{id}")]
+     public async Task<IActionResult> GetById(int id)
+{
+     var task = await VisibleTasks().FirstOrDefaultAsync(t => t.Id == id);
+     return task == null ? NotFound() : Ok(ToResponse(task));
+}
 
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, UpdateTaskDto dto)
