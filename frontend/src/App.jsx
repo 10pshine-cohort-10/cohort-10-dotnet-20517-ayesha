@@ -6,6 +6,8 @@ import Dashboard from './pages/Dashboard'
 import Tasks from './pages/Tasks'
 import TaskForm from './pages/TaskForm'
 import TaskDetail from './pages/TaskDetail'
+import Categories from './pages/Categories'
+import Profile from './pages/Profile'
 
 export default function App() {
   const [theme, setTheme] = useState(localStorage.getItem('tf_theme') || 'light')
@@ -50,6 +52,8 @@ export default function App() {
         <nav>
           <NavLink to="/" end><LayoutDashboard />Overview</NavLink>
           <NavLink to="/tasks"><ListTodo />My tasks</NavLink>
+          <NavLink to="/categories"><Tags />Categories</NavLink>
+          <NavLink to="/profile"><UserRound />Profile</NavLink>
         </nav>
         <button className="logout" onClick={logout}><LogOut />Sign out</button>
       </aside>
@@ -65,6 +69,8 @@ export default function App() {
             <Route path="/tasks/new" element={<TaskForm />} />
             <Route path="/tasks/:id" element={<TaskDetail />} />
             <Route path="/tasks/:id/edit" element={<TaskForm />} />
+            <Route path="/categories" element={<Categories />} />
+            <Route path="/profile" element={<Profile onLogout={logout} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>
