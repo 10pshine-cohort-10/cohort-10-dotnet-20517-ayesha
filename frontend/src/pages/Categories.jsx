@@ -6,54 +6,132 @@ export default function Categories() {
   const [items, setItems] = useState([])
   const [name, setName] = useState('')
   const [error, setError] = useState('')
-  const load = () => api.get('/Categories').then((r) => setItems(r.data)).catch((e) => setError(errorText(e)))
 
-  useEffect(() => { load() }, [])
+  const load = () =>
+    api.get('/Categories')
+      .then((r) => setItems(r.data))
+      .catch((e) => setError(errorText(e)))
+
+  useEffect(() => {
+    load()
+  }, [])
 
   async function run(request) {
     setError('')
+
     try {
       await request()
     } catch (e) {
       setError(errorText(e))
     }
+
     await load()
   }
+
   const add = (e) => {
     e.preventDefault()
+
     run(async () => {
       await api.post('/Categories', { name })
       setName('')
     })
   }
-  const rename = (c) => {
-    const next = window.prompt('New name', c.name)
-    if (next) run(() => api.put(`/Categories/${c.id}`, { name: next, rowVersion: c.rowVersion }))
+
+  const getSafeCategoryId = (id) => {
+    const categoryId = Number(id)
+
+    if (!Number.isSafeInteger(categoryId) || categoryId <= 0) {
+      setError('Invalid category ID.')
+      return null
+    }
+
+    return encodeURIComponent(String(categoryId))
   }
+
+  const rename = (c) => {
+    const categoryId = getSafeCategoryId(c.id)
+
+    if (categoryId === null) return
+
+    const next = window.prompt('New name', c.name)
+
+    if (next) {
+      run(() =>
+        api.put(`/Categories/${categoryId}`, {
+          name: next,
+          rowVersion: c.rowVersion,
+        })
+      )
+    }
+  }
+
   const remove = (c) => {
-    if (window.confirm(`Delete ${c.name}?`)) run(() => api.delete(`/Categories/${c.id}`))
+    const categoryId = getSafeCategoryId(c.id)
+
+    if (categoryId === null) return
+
+    if (window.confirm(`Delete ${c.name}?`)) {
+      run(() => api.delete(`/Categories/${categoryId}`))
+    }
   }
 
   return (
     <>
-      <div className="heading"><div><small>ORGANISE</small><h1>Categories</h1><p className="muted">{admin ? 'Group related tasks.' : 'Only admins can change categories.'}</p></div></div>
+      <div className="heading">
+        <div>
+          <small>ORGANISE</small>
+          <h1>Categories</h1>
+          <p className="muted">
+            {admin
+              ? 'Group related tasks.'
+              : 'Only admins can change categories.'}
+          </p>
+        </div>
+      </div>
+
       {admin && (
         <form className="row" onSubmit={add}>
-          <input required minLength="2" maxLength="100" placeholder="New category" value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            required
+            minLength="2"
+            maxLength="100"
+            placeholder="New category"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
           <button className="primary">Add category</button>
         </form>
       )}
+
       {error && <p className="error">{error}</p>}
+
       {items.map((c) => (
         <div className="row" key={c.id}>
           <b style={{ flex: 1 }}>{c.name}</b>
-          {admin && <>
-            <button className="secondary" onClick={() => rename(c)}>Rename</button>
-            <button className="secondary" onClick={() => remove(c)}>Delete</button>
-          </>}
+
+          {admin && (
+            <>
+              <button
+                className="secondary"
+                onClick={() => rename(c)}
+              >
+                Rename
+              </button>
+
+              <button
+                className="secondary"
+                onClick={() => remove(c)}
+              >
+                Delete
+              </button>
+            </>
+          )}
         </div>
       ))}
-      {!items.length && <p className="muted">No categories yet.</p>}
+
+      {!items.length && (
+        <p className="muted">No categories yet.</p>
+      )}
     </>
   )
 }

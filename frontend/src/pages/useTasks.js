@@ -8,19 +8,27 @@ export default function useTasks() {
 
   useEffect(() => { load() }, [])
 
-  async function toggle(task) {
-    setError('')
-    try {
-      // unticking a completed task puts it back to Pending
-      await api.patch(`/Tasks/${task.id}/status`, {
-        status: task.status === DONE ? 0 : DONE,
-        rowVersion: task.rowVersion,
-      })
-    } catch (e) {
-      setError(errorText(e))
-    }
-    await load()
+async function toggle(task) {
+  const taskId = Number(task.id);
+
+  if (!Number.isSafeInteger(taskId) || taskId <= 0) {
+    setError('Invalid task ID.');
+    return;
   }
+
+  setError('');
+
+  try {
+    await api.patch(`/Tasks/${taskId}/status`, {
+      status: task.status === DONE ? 0 : DONE,
+      rowVersion: task.rowVersion,
+    });
+  } catch (e) {
+    setError(errorText(e));
+  }
+
+  await load();
+}
 
   return { tasks, error, toggle }
 }
