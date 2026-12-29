@@ -13,7 +13,7 @@ export default function Categories() {
       .catch((e) => setError(errorText(e)))
 
   useEffect(() => {
-    load()
+    void load()
   }, [])
 
   async function run(request) {
@@ -31,7 +31,7 @@ export default function Categories() {
   const add = (e) => {
     e.preventDefault()
 
-    run(async () => {
+    void run(async () => {
       await api.post('/Categories', { name })
       setName('')
     })
@@ -56,7 +56,7 @@ export default function Categories() {
     const next = window.prompt('New name', c.name)
 
     if (next) {
-      run(() =>
+      void run(() =>
         api.put(`/Categories/${categoryId}`, {
           name: next,
           rowVersion: c.rowVersion,
@@ -71,7 +71,7 @@ export default function Categories() {
     if (categoryId === null) return
 
     if (window.confirm(`Delete ${c.name}?`)) {
-      run(() => api.delete(`/Categories/${categoryId}`))
+      void run(() => api.delete(`/Categories/${categoryId}`))
     }
   }
 
@@ -99,7 +99,9 @@ export default function Categories() {
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <button className="primary">Add category</button>
+          <button type="submit" className="primary">
+            Add category
+          </button>
         </form>
       )}
 
@@ -112,6 +114,7 @@ export default function Categories() {
           {admin && (
             <>
               <button
+                type="button"
                 className="secondary"
                 onClick={() => rename(c)}
               >
@@ -119,6 +122,7 @@ export default function Categories() {
               </button>
 
               <button
+                type="button"
                 className="secondary"
                 onClick={() => remove(c)}
               >

@@ -42,7 +42,7 @@ export default function Auth({ mode, onLogin, themeButton }) {
           <label>Email address<input name="email" type="email" required value={form.email} onChange={change} /></label>
           <label>Password<input name="password" type="password" required minLength={register ? 8 : 1} value={form.password} onChange={change} /></label>
           {error && <p className="error">{error}</p>}
-          <button className="primary" disabled={busy}>{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button>
+          <button type="submit" className="primary" disabled={busy}>{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button>
         </form>
         <p className="switch">
           {register

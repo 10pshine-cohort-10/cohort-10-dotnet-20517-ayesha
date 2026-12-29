@@ -6,7 +6,9 @@ export default function useTasks() {
   const [error, setError] = useState('')
   const load = () => api.get('/Tasks').then((r) => setTasks(r.data)).catch((e) => setError(errorText(e)))
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+  void load()
+}, [])
 
 async function toggle(task) {
   const taskId = Number(task.id);

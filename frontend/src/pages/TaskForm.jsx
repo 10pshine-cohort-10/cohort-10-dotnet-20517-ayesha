@@ -73,7 +73,7 @@ export default function TaskForm() {
         {error && <p className="error">{error}</p>}
         <div className="actions">
           <Link className="secondary" to="/tasks">Cancel</Link>
-          <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save task'}</button>
+          <button type="submit" className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save task'}</button>
         </div>
       </form>
     </>
