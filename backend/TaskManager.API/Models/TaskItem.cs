@@ -1,5 +1,5 @@
 namespace TaskManager.API.Models;
-
+using System.ComponentModel.DataAnnotations;
 public class TaskItem
 {
     public int Id { get; set; }
@@ -11,7 +11,8 @@ public class TaskItem
     public bool IsDeleted { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
-
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
     public int? CategoryId { get; set; }
     public Category? Category { get; set; }
 

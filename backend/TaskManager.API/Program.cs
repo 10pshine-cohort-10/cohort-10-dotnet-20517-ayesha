@@ -6,13 +6,39 @@ using TaskManager.API.Services;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using Serilog;
+using System.Security.Claims;
+
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseSerilog((context, config) => config
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
+    .Enrich.FromLogContext()
+    .WriteTo.Console()
+    .WriteTo.File("logs/log-.txt", rollingInterval: RollingInterval.Day));
 
 builder.Services.AddControllers();
 
 builder.Services.AddOpenApi();
-builder.Services.AddSwaggerGen();
+
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Enter your JWT token"
+    });
+
+    options.AddSecurityRequirement(document =>
+        new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+        });
+});
 
 var connectionString = builder.Configuration
     .GetConnectionString("DefaultConnection");
@@ -63,13 +89,61 @@ builder.Services
                 Encoding.UTF8.GetBytes(jwt.Key)),
             ValidateLifetime = true
         };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var users = context.HttpContext.RequestServices
+                    .GetRequiredService<UserManager<ApplicationUser>>();
+
+                var id = context.Principal!.FindFirstValue(ClaimTypes.NameIdentifier);
+                var user = id is null ? null : await users.FindByIdAsync(id);
+
+                if (user is null || user.IsDeleted)
+                {
+                    context.Fail("User is no longer active.");
+                    return;
+                }
+
+                var roles = await users.GetRolesAsync(user);
+
+                if (context.Principal!.IsInRole("Admin") != roles.Contains("Admin"))
+                    context.Fail("Role changed. Please log in again.");
+            }
+        };
     });
 
 builder.Services.AddScoped<JwtTokenService>();
 
 builder.Services.AddAuthorization();
-
+builder.Services.AddSingleton(TimeProvider.System);
 var app = builder.Build();
+app.UseSerilogRequestLogging();
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (Exception ex) when (!context.Response.HasStarted)
+    {
+        var isDeadlock = ex.GetBaseException()
+            is Microsoft.Data.SqlClient.SqlException { Number: 1205 };
+
+        app.Logger.LogError(ex, "Unhandled error on {Method} {Path}",
+            context.Request.Method, context.Request.Path);
+
+        context.Response.StatusCode = isDeadlock ? 409 : 500;
+
+        await context.Response.WriteAsJsonAsync(new
+        {
+            message = isDeadlock
+                ? "Please try again."
+                : "Something went wrong. Please try again later."
+        });
+    }
+});
 
 using (var scope = app.Services.CreateScope())
 {
@@ -87,7 +161,6 @@ app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
-
 app.MapControllers();
 
 app.Run();
