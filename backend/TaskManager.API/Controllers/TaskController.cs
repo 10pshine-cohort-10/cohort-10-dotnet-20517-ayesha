@@ -199,7 +199,9 @@ public class TasksController : ControllerBase
             });
         }
             _logger.LogInformation("Task {TaskId} updated by {UserId}", task.Id, CurrentUserId);
+            return Ok(ToResponse(task));  
     }
+    
 
 
     [HttpDelete("{id}")]
