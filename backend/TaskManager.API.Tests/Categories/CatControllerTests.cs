@@ -35,8 +35,8 @@ public class CategoriesControllerTests
         var result = await controller.GetAll();
 
         var okResult = Assert.IsType<OkObjectResult>(result);
-        var categories = Assert.IsAssignableFrom<IEnumerable<CategoryResponseDto>>(
-            okResult.Value);
+        var categories = Assert.IsType<IEnumerable<CategoryResponseDto>>(
+     okResult.Value, exactMatch: false);
 
         Assert.Single(categories);
         Assert.Equal("Development", categories.First().Name);

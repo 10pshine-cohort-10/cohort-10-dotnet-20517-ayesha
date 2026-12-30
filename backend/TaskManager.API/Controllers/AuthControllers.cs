@@ -55,6 +55,7 @@ public async Task<IActionResult> Register(RegisterDto dto)
         transaction.Complete();
     }
 
+    if (_logger.IsEnabled(LogLevel.Information))
     _logger.LogInformation("User {UserId} registered", user.Id);
 
     return Ok("User registered successfully.");
@@ -93,8 +94,8 @@ public async Task<IActionResult> Register(RegisterDto dto)
 
         var token = _jwtTokenService.GenerateToken(user, roles);
 
-        _logger.LogInformation("User {UserId} logged in", user.Id);
-
+        if (_logger.IsEnabled(LogLevel.Information))
+    _logger.LogInformation("User {UserId} logged in", user.Id);
         return Ok(new
         {
             message = "Login successful.",

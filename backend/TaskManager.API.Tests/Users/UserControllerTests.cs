@@ -25,7 +25,7 @@ public class UsersControllerTests
         var result = await new UsersController(context).GetAll();
 
         var ok = Assert.IsType<OkObjectResult>(result);
-        var users = Assert.IsAssignableFrom<IEnumerable<object>>(ok.Value);
+        var users = Assert.IsType<IEnumerable<object>>(ok.Value, exactMatch: false);
         var user = Assert.Single(users);
         Assert.Equal("1", user.GetType().GetProperty("Id")!.GetValue(user));
     }

@@ -85,7 +85,8 @@ public class TasksController : ControllerBase
 
         await _context.SaveChangesAsync();
         if (transaction != null) await transaction.CommitAsync();
-        _logger.LogInformation("Task {TaskId} created by {UserId}", task.Id, CurrentUserId);
+        if (_logger.IsEnabled(LogLevel.Information))
+    _logger.LogInformation("Task {TaskId} created by {UserId}", task.Id, CurrentUserId);
         return StatusCode(201, ToResponse(task));
     }
 
@@ -197,8 +198,7 @@ public class TasksController : ControllerBase
                 message = "Task was changed by someone else. Reload and try again."
             });
         }
-        _logger.LogInformation("Task {TaskId} updated by {UserId}", task.Id, CurrentUserId);
-        return Ok(ToResponse(task));
+            _logger.LogInformation("Task {TaskId} updated by {UserId}", task.Id, CurrentUserId);
     }
 
 
@@ -228,7 +228,7 @@ public class TasksController : ControllerBase
         {
             return Conflict(new { message = "Task was changed by someone else. Reload and try again." });
         }
-        _logger.LogInformation("Task {TaskId} deleted by {UserId}", task.Id, CurrentUserId);
+            _logger.LogInformation("Task {TaskId} deleted by {UserId}", task.Id, CurrentUserId);
         return NoContent();
     }
     [HttpPatch("{id}/status")]
