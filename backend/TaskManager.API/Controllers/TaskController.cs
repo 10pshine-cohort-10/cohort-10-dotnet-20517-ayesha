@@ -198,6 +198,7 @@ public class TasksController : ControllerBase
                 message = "Task was changed by someone else. Reload and try again."
             });
         }
+        if (_logger.IsEnabled(LogLevel.Information))
             _logger.LogInformation("Task {TaskId} updated by {UserId}", task.Id, CurrentUserId);
             return Ok(ToResponse(task));  
     }
@@ -230,6 +231,7 @@ public class TasksController : ControllerBase
         {
             return Conflict(new { message = "Task was changed by someone else. Reload and try again." });
         }
+        if (_logger.IsEnabled(LogLevel.Information))
             _logger.LogInformation("Task {TaskId} deleted by {UserId}", task.Id, CurrentUserId);
         return NoContent();
     }
