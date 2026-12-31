@@ -3,3 +3,5 @@
 .done a{text-decoration:line-through;color:var(--muted)}
 .row{display:flex;gap:10px;margin-bottom:12px;align-items:center}
 .row input{flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
+:root[data-theme=dark] .primary{color:#171b18}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

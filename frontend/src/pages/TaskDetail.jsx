@@ -4,6 +4,10 @@ import { api, errorText, STATUS, PRIORITY } from '../api'
 
 export default function TaskDetail() {
   const { id } = useParams()
+  return <TaskDetailView key={id} id={id} />
+}
+
+function TaskDetailView({ id }) {
   const nav = useNavigate()
   const [task, setTask] = useState(null)
   const [error, setError] = useState('')

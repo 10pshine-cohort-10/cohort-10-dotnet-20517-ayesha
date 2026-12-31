@@ -19,9 +19,13 @@ export default function Dashboard() {
   const [summary, setSummary] = useState(null)
   const [failed, setFailed] = useState('')
 
-  // reload the counts whenever the task list changes
-  useEffect(() => {
-    api.get('/Dashboard/summary').then((r) => setSummary(r.data)).catch((e) => setFailed(errorText(e)))
+  
+    useEffect(() => {
+    let active = true
+    api.get('/Dashboard/summary')
+      .then((r) => { if (active) { setSummary(r.data); setFailed('') } })
+      .catch((e) => { if (active) setFailed(errorText(e)) })
+    return () => { active = false }
   }, [tasks])
 
   return (
