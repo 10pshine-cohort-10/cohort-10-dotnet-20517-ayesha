@@ -1,6 +1,33 @@
-@TaskManager.API_HostAddress = http://localhost:5016
+@url = http://localhost:5016
+@token = token
 
-GET {{TaskManager.API_HostAddress}}/openapi/v1.json
-Accept: application/json
+### Register
+POST {{url}}/api/auth/register
+Content-Type: application/json
 
-###
+{ "fullName": "test user", "email": "xyz@example.com", "password": "Test@123" } 
+
+POST {{url}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "xyz@example.com", "password": "Test@12345" }
+
+POST {{url}}/api/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Test task", "priority": 1, "dueDate": "2026-12-31" }
+
+
+GET {{url}}/api/tasks
+Authorization: Bearer {{token}}
+
+PUT {{url}}/api/tasks/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Updated task", "status": 2, "priority": 2, "dueDate": "2026-12-31" }
+
+
+DELETE {{url}}/api/tasks/1
+Authorization: Bearer {{token}}
