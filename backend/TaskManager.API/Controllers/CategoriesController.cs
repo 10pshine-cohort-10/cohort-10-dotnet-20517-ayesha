@@ -134,7 +134,7 @@ public class CategoriesController : ControllerBase
         $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
      : _context.Categories;
 
-     var category = await query.FirstOrDefaultAsync(c => c.Id == id);
+     var category = await query.FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
         if (category == null)
             return NotFound();
 
