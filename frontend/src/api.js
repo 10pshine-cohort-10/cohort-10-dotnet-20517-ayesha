@@ -2,7 +2,7 @@ import axios from 'axios'
 
 export const api = axios.create({ baseURL: '/api' })
 
-// Order must match the backend enums (TaskItemStatus, TaskPriority)
+
 export const STATUS = ['Pending', 'In progress', 'Completed', 'On hold']
 export const PRIORITY = ['Low', 'Medium', 'High']
 export const DONE = 2
@@ -14,7 +14,8 @@ api.interceptors.request.use((config) => {
 })
 
 api.interceptors.response.use(undefined, (error) => {
-  if (error.response?.status === 401 && localStorage.getItem('tf_token')) {
+  const token = localStorage.getItem('tf_token')
+  if (error.response?.status === 401 && token && error.config?.headers?.Authorization === `Bearer ${token}`) {
     localStorage.removeItem('tf_token')
     location.assign('/login')
   }

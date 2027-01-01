@@ -12,6 +12,8 @@ export default function TaskForm() {
   const [users, setUsers] = useState([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loadedId, setLoadedId] = useState(null)
+  const loading = Boolean(id) && loadedId !== id
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
   useEffect(() => {
@@ -21,6 +23,7 @@ export default function TaskForm() {
     if (id) {
       api.get('/Tasks').then((r) => {
         const task = r.data.find((t) => t.id === Number(id))
+        setLoadedId(id)
         if (!task) return setError('Task not found.')
         setForm({ ...task, dueDate: task.dueDate.slice(0, 10), categoryId: task.categoryId ?? '' })
       }).catch(fail)
@@ -61,6 +64,7 @@ export default function TaskForm() {
     <>
       <div className="heading"><div><small>TASK MANAGEMENT</small><h1>{id ? 'Edit task' : 'Create a task'}</h1></div></div>
       <form className="panel form" onSubmit={save}>
+        <fieldset disabled={loading} style={{ display: 'contents' }}>
         <label>Task title<input name="title" required maxLength="100" value={form.title} onChange={change} /></label>
         <label>Description<textarea name="description" rows="4" maxLength="500" value={form.description} onChange={change} /></label>
         <div className="grid">
@@ -75,6 +79,7 @@ export default function TaskForm() {
           <Link className="secondary" to="/tasks">Cancel</Link>
           <button type="submit" className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save task'}</button>
         </div>
+        </fieldset>
       </form>
     </>
   )

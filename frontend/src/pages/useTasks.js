@@ -1,10 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef , useState } from 'react'
 import { api, errorText, DONE } from '../api'
 
 export default function useTasks() {
   const [tasks, setTasks] = useState([])
   const [error, setError] = useState('')
-  const load = () => api.get('/Tasks').then((r) => setTasks(r.data)).catch((e) => setError(errorText(e)))
+    const latest = useRef(0)
+    const load = () => {
+    const request = ++latest.current
+    return api.get('/Tasks')
+      .then((r) => { if (request === latest.current) setTasks(r.data) })
+      .catch((e) => { if (request === latest.current) setError(errorText(e)) })
+  }
 
   useEffect(() => {
   void load()

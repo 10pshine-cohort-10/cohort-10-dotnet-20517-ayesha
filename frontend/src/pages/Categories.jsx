@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef ,useState } from 'react'
 import { api, errorText, isAdmin } from '../api'
 
 export default function Categories() {
@@ -7,10 +7,15 @@ export default function Categories() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
 
-  const load = () =>
-    api.get('/Categories')
-      .then((r) => setItems(r.data))
-      .catch((e) => setError(errorText(e)))
+   const latest = useRef(0)
+  const [saving, setSaving] = useState(false)
+
+  const load = () => {
+    const request = ++latest.current
+    return api.get('/Categories')
+      .then((r) => { if (request === latest.current) setItems(r.data) })
+      .catch((e) => { if (request === latest.current) setError(errorText(e)) })
+  }
 
   useEffect(() => {
     void load()
@@ -28,13 +33,14 @@ export default function Categories() {
     await load()
   }
 
-  const add = (e) => {
+   const add = (e) => {
     e.preventDefault()
+    setSaving(true)
 
     void run(async () => {
       await api.post('/Categories', { name })
       setName('')
-    })
+    }).finally(() => setSaving(false))
   }
 
   const getSafeCategoryId = (id) => {

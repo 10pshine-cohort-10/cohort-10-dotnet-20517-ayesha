@@ -157,7 +157,7 @@ public class TasksController : ControllerBase
         }
 
 
-        if (dto.AssignedToId != null)
+        if (isReassigning)
         {
             var userExists = await _context.Users.AnyAsync(u =>
                 u.Id == dto.AssignedToId && !u.IsDeleted);
