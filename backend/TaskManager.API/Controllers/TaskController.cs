@@ -39,16 +39,18 @@ public class TasksController : ControllerBase
         DueDate = t.DueDate,
         CategoryId = t.CategoryId,
         AssignedToId = t.AssignedToUserId,
-        CreatedById = t.CreatedByUserId
+        CreatedById = t.CreatedByUserId,
+        RowVersion = t.RowVersion
     };
 
     
-    [HttpPost]
+        [HttpPost]
     public async Task<IActionResult> Create(CreateTaskDto dto)
     {
+        await using var transaction = _context.Database.IsRelational() ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable) : null;
+
         var assignedToId = dto.AssignedToId ?? CurrentUserId;
 
-        
         var userExists = await _context.Users.AnyAsync(u =>
             u.Id == assignedToId && !u.IsDeleted);
 
@@ -58,7 +60,7 @@ public class TasksController : ControllerBase
         if (dto.CategoryId.HasValue)
         {
             var categoryExists = await _context.Categories
-                .AnyAsync(c => c.Id == dto.CategoryId.Value);
+                .AnyAsync(c => c.Id == dto.CategoryId.Value && !c.IsDeleted);
 
             if (!categoryExists)
                 return BadRequest("Category does not exist or is deleted.");
@@ -78,10 +80,10 @@ public class TasksController : ControllerBase
         _context.Tasks.Add(task);
 
         await _context.SaveChangesAsync();
+        if (transaction != null) await transaction.CommitAsync();
 
         return StatusCode(201, ToResponse(task));
     }
-
     
     [HttpGet]
     public async Task<IActionResult> GetAll()
@@ -104,24 +106,27 @@ public class TasksController : ControllerBase
     }
 
     
-    [HttpPut("{id}")]
+       [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, UpdateTaskDto dto)
     {
+        await using var transaction = _context.Database.IsRelational() ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable) : null;
+
         var task = await VisibleTasks()
             .FirstOrDefaultAsync(t => t.Id == id);
 
         if (task == null)
             return NotFound();
-        var isReassigning = dto.AssignedToId != null &&
-                    dto.AssignedToId != task.AssignedToUserId;
 
-if (isReassigning &&
-    !User.IsInRole("Admin") &&
-    task.CreatedByUserId != CurrentUserId)
-{
-    return Forbid();
-}
-        
+        var isReassigning = dto.AssignedToId != null &&
+            dto.AssignedToId != task.AssignedToUserId;
+
+        if (isReassigning &&
+            !User.IsInRole("Admin") &&
+            task.CreatedByUserId != CurrentUserId)
+        {
+            return Forbid();
+        }
+
         if (dto.AssignedToId != null)
         {
             var userExists = await _context.Users.AnyAsync(u =>
@@ -131,11 +136,10 @@ if (isReassigning &&
                 return BadRequest("Assigned user does not exist or is inactive.");
         }
 
-        
         if (dto.CategoryId.HasValue)
         {
             var categoryExists = await _context.Categories
-                .AnyAsync(c => c.Id == dto.CategoryId.Value);
+                .AnyAsync(c => c.Id == dto.CategoryId.Value && !c.IsDeleted);
 
             if (!categoryExists)
                 return BadRequest("Category does not exist or is deleted.");
@@ -152,18 +156,19 @@ if (isReassigning &&
             task.AssignedToUserId = dto.AssignedToId;
 
         task.UpdatedAt = DateTime.UtcNow;
-  
-        try
-{
-    await _context.SaveChangesAsync();
-}
-catch (DbUpdateConcurrencyException)
-{
-    return Conflict(new { message = "Task was changed by someone else. Reload and try again." });
-}
+        _context.Entry(task).Property(t => t.RowVersion).OriginalValue = dto.RowVersion!;
 
-return Ok(ToResponse(task));
- 
+        try
+        {
+            await _context.SaveChangesAsync();
+            if (transaction != null) await transaction.CommitAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { message = "Task was changed by someone else. Reload and try again." });
+        }
+
+        return Ok(ToResponse(task));
     }
 
     
