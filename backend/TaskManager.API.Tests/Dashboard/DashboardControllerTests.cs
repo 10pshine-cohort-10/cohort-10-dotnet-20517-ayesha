@@ -11,6 +11,11 @@ namespace TaskManager.API.Tests.Dashboard;
 
 public class DashboardControllerTests
 {
+    private sealed class FixedClock : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() =>
+        new(2027, 1, 15, 12, 0, 0, TimeSpan.Zero);
+}
     private static AppDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
@@ -25,7 +30,7 @@ public class DashboardControllerTests
         string userId,
         bool isAdmin = false)
     {
-        var controller = new DashboardController(context);
+        var controller = new DashboardController(context, new FixedClock());
 
         var claims = new List<Claim>
         {
@@ -190,7 +195,7 @@ public class DashboardControllerTests
 
         await AddUsers(context);
 
-        var today = DateTime.UtcNow.Date;
+        var today = new FixedClock().GetUtcNow().UtcDateTime.Date;
 
         context.Tasks.AddRange(
             new TaskItem

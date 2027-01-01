@@ -7,9 +7,17 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Serilog;
 using System.Security.Claims;
 
+
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseSerilog((context, config) => config
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
+    .Enrich.FromLogContext()
+    .WriteTo.Console()
+    .WriteTo.File("logs/log-.txt", rollingInterval: RollingInterval.Day));
 
 builder.Services.AddControllers();
 
@@ -109,8 +117,33 @@ builder.Services
 builder.Services.AddScoped<JwtTokenService>();
 
 builder.Services.AddAuthorization();
-
+builder.Services.AddSingleton(TimeProvider.System);
 var app = builder.Build();
+app.UseSerilogRequestLogging();
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (Exception ex) when (!context.Response.HasStarted)
+    {
+        var isDeadlock = ex.GetBaseException()
+            is Microsoft.Data.SqlClient.SqlException { Number: 1205 };
+
+        app.Logger.LogError(ex, "Unhandled error on {Method} {Path}",
+            context.Request.Method, context.Request.Path);
+
+        context.Response.StatusCode = isDeadlock ? 409 : 500;
+
+        await context.Response.WriteAsJsonAsync(new
+        {
+            message = isDeadlock
+                ? "Please try again."
+                : "Something went wrong. Please try again later."
+        });
+    }
+});
 
 using (var scope = app.Services.CreateScope())
 {
@@ -124,22 +157,11 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+    app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.Use(async (context, next) =>
-{
-    try
-    {
-        await next();
-    }
-    catch (Exception ex) when (ex.GetBaseException() is Microsoft.Data.SqlClient.SqlException { Number: 1205 })
-    {
-        context.Response.StatusCode = 409;
-        await context.Response.WriteAsJsonAsync(new { message = "Please try again." });
-    }
-});
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();

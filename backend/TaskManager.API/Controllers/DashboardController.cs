@@ -14,10 +14,11 @@ namespace TaskManager.API.Controllers;
 public class DashboardController : ControllerBase
 {
     private readonly AppDbContext _context;
-
-    public DashboardController(AppDbContext context)
+    private readonly TimeProvider _clock;
+    public DashboardController(AppDbContext context , TimeProvider clock)
     {
         _context = context;
+        _clock = clock;
     }
 
     private string CurrentUserId =>
@@ -27,14 +28,13 @@ public class DashboardController : ControllerBase
     public async Task<ActionResult<DashboardSummaryDto>> GetSummary(
         CancellationToken cancellationToken)
     {
-        var today = DateTime.UtcNow.Date;
+        var today = _clock.GetUtcNow().UtcDateTime.Date;
         var tomorrow = today.AddDays(1);
 
         IQueryable<TaskItem> tasks = _context.Tasks
             .AsNoTracking();
 
-        // Admin can view all active tasks.
-        // Regular users can only view tasks they created or were assigned.
+        
         if (!User.IsInRole("Admin"))
         {
             tasks = tasks.Where(t =>

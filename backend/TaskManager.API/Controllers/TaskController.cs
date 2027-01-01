@@ -14,10 +14,12 @@ namespace TaskManager.API.Controllers;
 public class TasksController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly ILogger<TasksController> _logger;
 
-    public TasksController(AppDbContext context)
+    public TasksController(AppDbContext context, ILogger<TasksController> logger)
     {
         _context = context;
+        _logger = logger;
     }
 
     private string CurrentUserId =>
@@ -43,8 +45,8 @@ public class TasksController : ControllerBase
         RowVersion = t.RowVersion
     };
 
-    
-        [HttpPost]
+
+    [HttpPost]
     public async Task<IActionResult> Create(CreateTaskDto dto)
     {
         await using var transaction = _context.Database.IsRelational() ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable) : null;
@@ -59,13 +61,13 @@ public class TasksController : ControllerBase
 
         if (dto.CategoryId.HasValue)
         {
-           var category = await _context.Categories
-    .FromSqlInterpolated(
-        $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {dto.CategoryId.Value}")
-     .FirstOrDefaultAsync();
+            var category = await _context.Categories
+     .FromSqlInterpolated(
+         $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {dto.CategoryId.Value}")
+      .FirstOrDefaultAsync();
 
-     if (category is null)
-     return BadRequest("Category does not exist or is deleted.");
+            if (category is null)
+                return BadRequest("Category does not exist or is deleted.");
         }
 
         var task = new TaskItem
@@ -83,118 +85,126 @@ public class TasksController : ControllerBase
 
         await _context.SaveChangesAsync();
         if (transaction != null) await transaction.CommitAsync();
-
+        if (_logger.IsEnabled(LogLevel.Information))
+    _logger.LogInformation("Task {TaskId} created by {UserId}", task.Id, CurrentUserId);
         return StatusCode(201, ToResponse(task));
     }
-    
+
     [HttpGet]
     public async Task<IActionResult> GetAll(
     [FromQuery] TaskItemStatus? status,
     [FromQuery] TaskPriority? priority,
     [FromQuery] int? categoryId)
+    {
+        var query = VisibleTasks();
+
+        if (status.HasValue)
+            query = query.Where(t => t.Status == status.Value);
+
+        if (priority.HasValue)
+            query = query.Where(t => t.Priority == priority.Value);
+
+        if (categoryId.HasValue)
+            query = query.Where(t => t.CategoryId == categoryId.Value);
+
+        var tasks = await query.ToListAsync();
+
+        return Ok(tasks.Select(ToResponse));
+    }
+     [HttpGet("{id}")]
+     public async Task<IActionResult> GetById(int id)
 {
-    var query = VisibleTasks();
-
-    if (status.HasValue)
-        query = query.Where(t => t.Status == status.Value);
-
-    if (priority.HasValue)
-        query = query.Where(t => t.Priority == priority.Value);
-
-    if (categoryId.HasValue)
-        query = query.Where(t => t.CategoryId == categoryId.Value);
-
-    var tasks = await query.ToListAsync();
-
-    return Ok(tasks.Select(ToResponse));
+     var task = await VisibleTasks().FirstOrDefaultAsync(t => t.Id == id);
+     return task == null ? NotFound() : Ok(ToResponse(task));
 }
 
-    
-       [HttpPut("{id}")]
-public async Task<IActionResult> Update(int id, UpdateTaskDto dto)
-{
-    await using var transaction = _context.Database.IsRelational()
-        ? await _context.Database.BeginTransactionAsync(
-            System.Data.IsolationLevel.Serializable)
-        : null;
-
-   
-    if (dto.CategoryId.HasValue)
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(int id, UpdateTaskDto dto)
     {
-        var category = await _context.Categories
-            .FromSqlInterpolated(
-                $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {dto.CategoryId.Value}")
-            .FirstOrDefaultAsync();
+        await using var transaction = _context.Database.IsRelational()
+            ? await _context.Database.BeginTransactionAsync(
+                System.Data.IsolationLevel.Serializable)
+            : null;
 
-        if (category is null)
-            return BadRequest("Category does not exist or is deleted.");
-    }
 
-    
-    var task = await VisibleTasks()
-        .FirstOrDefaultAsync(t => t.Id == id);
-
-    if (task == null)
-        return NotFound();
-
-    
-    var isReassigning = dto.AssignedToId != null &&
-        dto.AssignedToId != task.AssignedToUserId;
-
-    if (isReassigning &&
-        !User.IsInRole("Admin") &&
-        task.CreatedByUserId != CurrentUserId)
-    {
-        return Forbid();
-    }
-
-    
-    if (dto.AssignedToId != null)
-    {
-        var userExists = await _context.Users.AnyAsync(u =>
-            u.Id == dto.AssignedToId && !u.IsDeleted);
-
-        if (!userExists)
-            return BadRequest("Assigned user does not exist or is inactive.");
-    }
-
-    
-    task.Title = dto.Title;
-    task.Description = dto.Description ?? string.Empty;
-    task.Status = dto.Status;
-    task.Priority = dto.Priority;
-    task.DueDate = dto.DueDate!.Value;
-    task.CategoryId = dto.CategoryId;
-
-    if (dto.AssignedToId != null)
-        task.AssignedToUserId = dto.AssignedToId;
-
-    task.UpdatedAt = DateTime.UtcNow;
-
-    _context.Entry(task)
-        .Property(t => t.RowVersion)
-        .OriginalValue = dto.RowVersion!;
-
-    
-    try
-    {
-        await _context.SaveChangesAsync();
-
-        if (transaction != null)
-            await transaction.CommitAsync();
-    }
-    catch (DbUpdateConcurrencyException)
-    {
-        return Conflict(new
+        if (dto.CategoryId.HasValue)
         {
-            message = "Task was changed by someone else. Reload and try again."
-        });
+            var category = await _context.Categories
+                .FromSqlInterpolated(
+                    $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {dto.CategoryId.Value}")
+                .FirstOrDefaultAsync();
+
+            if (category is null)
+                return BadRequest("Category does not exist or is deleted.");
+        }
+
+
+        var task = await VisibleTasks()
+            .FirstOrDefaultAsync(t => t.Id == id);
+
+        if (task == null)
+            return NotFound();
+
+
+        var isReassigning = dto.AssignedToId != null &&
+            dto.AssignedToId != task.AssignedToUserId;
+
+        if (isReassigning &&
+            !User.IsInRole("Admin") &&
+            task.CreatedByUserId != CurrentUserId)
+        {
+            return Forbid();
+        }
+
+
+        if (isReassigning)
+        {
+            var userExists = await _context.Users.AnyAsync(u =>
+                u.Id == dto.AssignedToId && !u.IsDeleted);
+
+            if (!userExists)
+                return BadRequest("Assigned user does not exist or is inactive.");
+        }
+
+
+        task.Title = dto.Title;
+        task.Description = dto.Description ?? string.Empty;
+        task.Status = dto.Status!.Value;
+        task.Priority = dto.Priority!.Value;
+        task.DueDate = dto.DueDate!.Value;
+        task.CategoryId = dto.CategoryId;
+
+        if (dto.AssignedToId != null)
+            task.AssignedToUserId = dto.AssignedToId;
+
+        task.UpdatedAt = DateTime.UtcNow;
+
+        _context.Entry(task)
+            .Property(t => t.RowVersion)
+            .OriginalValue = dto.RowVersion!;
+
+
+        try
+        {
+            await _context.SaveChangesAsync();
+
+            if (transaction != null)
+                await transaction.CommitAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new
+            {
+                message = "Task was changed by someone else. Reload and try again."
+            });
+        }
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation("Task {TaskId} updated by {UserId}", task.Id, CurrentUserId);
+            return Ok(ToResponse(task));  
     }
-
-    return Ok(ToResponse(task));
-}
-
     
+
+
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -213,15 +223,36 @@ public async Task<IActionResult> Update(int id, UpdateTaskDto dto)
         task.IsDeleted = true;
         task.UpdatedAt = DateTime.UtcNow;
 
-         try
-{
-    await _context.SaveChangesAsync();
-}
-catch (DbUpdateConcurrencyException)
-{
-    return Conflict(new { message = "Task was changed by someone else. Reload and try again." });
-}
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { message = "Task was changed by someone else. Reload and try again." });
+        }
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation("Task {TaskId} deleted by {UserId}", task.Id, CurrentUserId);
+        return NoContent();
+    }
+    [HttpPatch("{id}/status")]
+    public async Task<IActionResult> UpdateStatus(int id, UpdateTaskStatusDto dto)
+    {
+        var task = await VisibleTasks().FirstOrDefaultAsync(t => t.Id == id);
+        if (task == null) return NotFound();
 
-return NoContent();
+        _context.Entry(task).Property(t => t.RowVersion).OriginalValue = dto.RowVersion;
+        task.Status = dto.Status!.Value;
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { message = "Task was changed by someone else. Reload and try again." });
+        }
+
+        return NoContent();
     }
 }

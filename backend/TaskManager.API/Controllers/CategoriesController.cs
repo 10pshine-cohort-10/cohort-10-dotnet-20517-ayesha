@@ -25,7 +25,7 @@ public class CategoriesController : ControllerBase
     {
         var categories = await _context.Categories
             .Where(c => !c.IsDeleted)
-            .Select(c => new CategoryResponseDto { Id = c.Id, Name = c.Name })
+            .Select(c => new CategoryResponseDto { Id = c.Id, Name = c.Name, RowVersion = c.RowVersion })
             .ToListAsync();
 
         return Ok(categories);
@@ -56,11 +56,12 @@ public class CategoriesController : ControllerBase
             return Conflict(new { message = "Category already exists." });
         }
 
-        return StatusCode(201, new CategoryResponseDto { Id = category.Id, Name = category.Name });
+        return StatusCode(201, new CategoryResponseDto { Id = category.Id, Name = category.Name, RowVersion = category.RowVersion });
     }
-        [HttpPut("{id}")]
-[Authorize(Roles = "Admin")]
-public async Task<IActionResult> Update(int id, UpdateCategoryDto dto)
+
+ [HttpPut("{id}")]
+ [Authorize(Roles = "Admin")]
+ public async Task<IActionResult> Update(int id, UpdateCategoryDto dto)
 {
     await using var transaction = _context.Database.IsRelational()
         ? await _context.Database.BeginTransactionAsync(
@@ -68,11 +69,11 @@ public async Task<IActionResult> Update(int id, UpdateCategoryDto dto)
         : null;
 
     var query = _context.Database.IsRelational()
-    ? _context.Categories.FromSqlInterpolated(
-        $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
-    : _context.Categories;
+        ? _context.Categories.FromSqlInterpolated(
+            $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
+        : _context.Categories;
 
-var category = await query.FirstOrDefaultAsync(c => c.Id == id);
+    var category = await query.FirstOrDefaultAsync(c => c.Id == id);
 
     if (category == null)
         return NotFound();
@@ -82,8 +83,10 @@ var category = await query.FirstOrDefaultAsync(c => c.Id == id);
     if (name.Length < 2)
         return BadRequest("Name must be at least 2 characters.");
 
+    _context.Entry(category).Property(c => c.RowVersion).OriginalValue = dto.RowVersion;
+
     if (await _context.Categories.AnyAsync(c =>
-        c.Id != id && c.Name == name))
+        c.Id != id && !c.IsDeleted && c.Name == name))
     {
         return Conflict(new { message = "Category already exists." });
     }
@@ -96,6 +99,13 @@ var category = await query.FirstOrDefaultAsync(c => c.Id == id);
 
         if (transaction != null)
             await transaction.CommitAsync();
+
+        return Ok(new CategoryResponseDto
+        {
+            Id = category.Id,
+            Name = category.Name,
+            RowVersion = category.RowVersion
+        });
     }
     catch (DbUpdateConcurrencyException)
     {
@@ -109,13 +119,9 @@ var category = await query.FirstOrDefaultAsync(c => c.Id == id);
     {
         return Conflict(new { message = "Category already exists." });
     }
-
-    return Ok(new CategoryResponseDto
-    {
-        Id = category.Id,
-        Name = category.Name
-    });
 }
+
+
 
         [HttpDelete("{id}")]
     [Authorize(Roles = "Admin")]
@@ -128,8 +134,7 @@ var category = await query.FirstOrDefaultAsync(c => c.Id == id);
         $"SELECT * FROM [Categories] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
      : _context.Categories;
 
-     var category = await query.FirstOrDefaultAsync(c => c.Id == id); 
-
+     var category = await query.FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
         if (category == null)
             return NotFound();
 
