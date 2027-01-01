@@ -25,7 +25,7 @@ Content-Type: application/json
 GET {{url}}/api/tasks
 Authorization: Bearer {{token}}
 
-### Update task (rowVersion GET se copy karo)
+### Update task 
 PUT {{url}}/api/tasks/{{taskId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
